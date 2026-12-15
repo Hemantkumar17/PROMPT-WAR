@@ -25,6 +25,8 @@ export default function GameEntryPage() {
   const [activePhase, setActivePhase] = useState<number | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [showLevelGate, setShowLevelGate] = useState(false);
+  const [loadStage, setLoadStage] = useState("INITIALIZING ARENA...");
+  const [initError, setInitError] = useState("");
 
   // Admin gate login state
   const [adminUser, setAdminUser] = useState("");
@@ -38,22 +40,33 @@ export default function GameEntryPage() {
   const [loading, setLoading] = useState(false);
 
   async function loadGate() {
-    const [cfgRes, meRes] = await Promise.all([
-      fetch("/api/config", { cache: "no-store" }),
-      fetch("/api/auth/me", { cache: "no-store" }),
-    ]);
-    const cfg = await cfgRes.json();
-    const urlSelect = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("select") === "1";
-    const tabUnlocked = typeof window !== "undefined" && sessionStorage.getItem("pw_level_unlocked") === "1";
-    if (urlSelect || !tabUnlocked) {
-      setShowLevelGate(true);
-    }
-    setActivePhase(cfg.active_phase ?? 0);
-    if (meRes.ok) {
-      const me = await meRes.json();
-      setIsAdmin(me?.user?.role === "admin");
-    } else {
-      setIsAdmin(false);
+    setInitError("");
+    setLoadStage("CONNECTING SERVER...");
+    try {
+      const [cfgRes, meRes] = await Promise.all([
+        fetch("/api/config", { cache: "no-store", signal: AbortSignal.timeout(8000) }),
+        fetch("/api/auth/me", { cache: "no-store", signal: AbortSignal.timeout(8000) }),
+      ]);
+      if (!cfgRes.ok) {
+        throw new Error(`Server configuration error (${cfgRes.status})`);
+      }
+      setLoadStage("LOADING GAME...");
+      const cfg = await cfgRes.json();
+      const urlSelect = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("select") === "1";
+      const tabUnlocked = typeof window !== "undefined" && sessionStorage.getItem("pw_level_unlocked") === "1";
+      if (urlSelect || !tabUnlocked) {
+        setShowLevelGate(true);
+      }
+      setActivePhase(cfg.active_phase ?? 0);
+      if (meRes.ok) {
+        const me = await meRes.json();
+        setIsAdmin(me?.user?.role === "admin");
+      } else {
+        setIsAdmin(false);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to connect to arena server";
+      setInitError(msg);
     }
   }
 
@@ -126,8 +139,25 @@ export default function GameEntryPage() {
     }
   }
 
+  if (initError) {
+    return (
+      <div className="min-h-[calc(100vh-80px)] flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <div className="rounded-2xl border border-red-500/40 bg-[#0b1124]/95 p-8 max-w-md space-y-4">
+          <div className="text-red-400 font-bold text-lg">Arena Connection Failed</div>
+          <p className="text-sm text-slate-300">{initError}</p>
+          <button
+            onClick={loadGate}
+            className="rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 px-6 py-2.5 text-sm font-bold text-white hover:opacity-90"
+          >
+            RETRY
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (activePhase === null) {
-    return <div className="min-h-[calc(100vh-80px)] flex items-center justify-center text-cyan-400 font-mono">LOADING ARENA...</div>;
+    return <div className="min-h-[calc(100vh-80px)] flex items-center justify-center text-cyan-400 font-mono">{loadStage}</div>;
   }
 
   // STAGE 0: ADMIN LEVEL SELECTION GATE (Before Home Screen opens)

@@ -2,10 +2,9 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "fs";
 import path from "path";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-}
+const DATA_DIR = process.env.VERCEL
+  ? path.join("/tmp", "promptwar-data")
+  : path.join(process.cwd(), "data");
 
 const DB_PATH = path.join(DATA_DIR, "promptwar.db");
 
@@ -15,6 +14,9 @@ const globalForDb = globalThis as unknown as {
 
 export function getDb(): DatabaseSync {
   if (!globalForDb.__promptWarDb) {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
     const db = new DatabaseSync(DB_PATH);
     db.exec("PRAGMA journal_mode = WAL;");
     db.exec("PRAGMA foreign_keys = ON;");
