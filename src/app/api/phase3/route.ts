@@ -82,7 +82,11 @@ async function callConfiguredAI(
         throw new Error("OpenAI API key is invalid or expired. Contact Admin.");
       }
       if (resp.status === 429) {
-        throw new Error("OpenAI rate limit or quota exceeded. Please try again or contact Admin.");
+        const errBody = await resp.text().catch(() => "");
+        if (errBody.includes("insufficient_quota") || errBody.includes("credit_balance_exhausted")) {
+          throw new Error("OpenAI credits exhausted. Please switch AI provider to Gemini or top up credits.");
+        }
+        throw new Error("OpenAI rate limit exceeded. Please wait a moment and try again.");
       }
       if (resp.status === 404) {
         throw new Error(`Configured AI model (${model}) is unsupported or unavailable. Contact Admin.`);
@@ -126,8 +130,8 @@ export async function GET() {
 
   const db = getDb();
   const config = db.prepare("SELECT * FROM competition_config WHERE id = 1").get() as Record<string, unknown>;
-  if (user.role !== "admin" && Number(config.active_phase) !== 3 && Number(user.qualified_phase3) !== 1) {
-    return NextResponse.json({ error: "Level 3: AI Creation War is not currently active." }, { status: 403 });
+  if (Number(config.is_paused) === 1 && user.role !== "admin") {
+    return NextResponse.json({ error: "Competition is currently paused by Admin." }, { status: 403 });
   }
 
   const questions = db
@@ -171,8 +175,8 @@ export async function POST(req: Request) {
 
   const db = getDb();
   const config = db.prepare("SELECT * FROM competition_config WHERE id = 1").get() as Record<string, unknown>;
-  if (user.role !== "admin" && Number(config.active_phase) !== 3 && Number(user.qualified_phase3) !== 1) {
-    return NextResponse.json({ error: "Level 3: AI Creation War is not currently active." }, { status: 403 });
+  if (Number(config.is_paused) === 1 && user.role !== "admin") {
+    return NextResponse.json({ error: "Competition is currently paused by Admin." }, { status: 403 });
   }
 
   const { questionId, userPrompt, action, attemptId, timeTakenSec } = await req.json();

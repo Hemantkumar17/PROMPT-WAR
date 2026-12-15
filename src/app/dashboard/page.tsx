@@ -160,18 +160,12 @@ export default function DashboardPage() {
               <p className="text-xs text-slate-400 mt-1">Top 3 Finalists. Strictly 2 prompt attempts per challenge.</p>
               <p className="text-sm font-mono text-amber-300 mt-3">Your Score: {user.phase3_score} pts</p>
             </div>
-            {user.qualified_phase3 === 1 || user.role === "admin" ? (
-              <Link
-                href="/phase3"
-                className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-red-500 py-2.5 text-sm font-bold text-white hover:opacity-90 transition"
-              >
-                Enter Total War <ChevronRight className="h-4 w-4" />
-              </Link>
-            ) : (
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 py-2.5 text-sm font-semibold text-slate-500">
-                <Lock className="h-4 w-4" /> Top 3 Finalists Only
-              </div>
-            )}
+            <Link
+              href="/phase3"
+              className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-red-500 py-2.5 text-sm font-bold text-white hover:opacity-90 transition"
+            >
+              Enter Level 3 <ChevronRight className="h-4 w-4" />
+            </Link>
           </div>
         </div>
       </div>

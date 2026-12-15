@@ -80,8 +80,20 @@ async function callConfiguredAI(
       }),
     });
     if (!resp.ok) {
-      const errText = await resp.text();
-      throw new Error(`OpenAI API error (${resp.status}): ${errText}`);
+      if (resp.status === 401) {
+        throw new Error("OpenAI API key is invalid or expired. Contact Admin.");
+      }
+      if (resp.status === 429) {
+        const errBody = await resp.text().catch(() => "");
+        if (errBody.includes("insufficient_quota") || errBody.includes("credit_balance_exhausted")) {
+          throw new Error("OpenAI credits exhausted. Please switch AI provider to Gemini or top up credits.");
+        }
+        throw new Error("OpenAI rate limit exceeded. Please wait a moment and try again.");
+      }
+      if (resp.status === 404) {
+        throw new Error(`Configured AI model (${model}) is unsupported or unavailable. Contact Admin.`);
+      }
+      throw new Error(`AI service error (${resp.status}). Please contact Admin.`);
     }
     const data = await resp.json();
     return data.choices?.[0]?.message?.content || "";
