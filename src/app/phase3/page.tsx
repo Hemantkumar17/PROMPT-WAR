@@ -151,6 +151,7 @@ export default function Phase3Page() {
   }, [loading, submitted, questions.length, goNextChallenge]);
 
   async function submitPrompt() {
+    if (submitting) return;
     const q = questions[currentIdx];
     if (!q) return;
     const words = countWords(promptInput);
